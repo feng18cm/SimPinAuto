@@ -1,6 +1,0 @@
-id=simpin_auto
-name=SIM PIN Auto
-version=v1.0
-versionCode=1
-author=ai
-description=开机 SIM 卡 PIN 自动输入（依赖 LSPosed，作用域 com.android.systemui）；PIN 通过系统属性 persist.sys.simpin.pin 或 /data/adb/modules/simpin_auto/pin.conf 配置
