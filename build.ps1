@@ -85,50 +85,5 @@ if ($LASTEXITCODE -ne 0) { throw 'apksigner failed' }
 & "$bt\apksigner.bat" verify $final
 if ($LASTEXITCODE -ne 0) { throw 'apksigner verify failed' }
 
-Write-Output '--- stage KernelSU module ---'
-$stage = Join-Path $out 'module'
-if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
-New-Item -ItemType Directory -Path $stage | Out-Null
-New-Item -ItemType Directory -Path (Join-Path $stage 'system\priv-app\SimPinAuto') | Out-Null
-
-Copy-Item (Join-Path $root 'module\module.prop') (Join-Path $stage 'module.prop') -Force
-
-function Write-Lf([string]$src, [string]$dst) {
-    $bytes = [System.IO.File]::ReadAllBytes($src)
-    if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) {
-        $bytes = $bytes[3..($bytes.Length - 1)]
-    }
-    $text = [System.Text.Encoding]::UTF8.GetString($bytes)
-    $text = $text -replace "`r`n", "`n"
-    [System.IO.File]::WriteAllText($dst, $text, (New-Object System.Text.UTF8Encoding($false)))
-}
-Write-Lf (Join-Path $root 'module\post-fs-data.sh') (Join-Path $stage 'post-fs-data.sh')
-Write-Lf (Join-Path $root 'module\service.sh') (Join-Path $stage 'service.sh')
-Write-Lf (Join-Path $root 'module\uninstall.sh') (Join-Path $stage 'uninstall.sh')
-Write-Lf (Join-Path $root 'module\pin_set.sh') (Join-Path $stage 'pin_set.sh')
-
-Copy-Item $final (Join-Path $stage 'system\priv-app\SimPinAuto\SimPinAuto.apk') -Force
-
-Write-Output '--- zip KernelSU module ---'
-$zipOut = Join-Path $root "$OutName-KSU.zip"
-if (Test-Path $zipOut) { Remove-Item $zipOut -Force }
-$fs = [System.IO.File]::Open($zipOut, [System.IO.FileMode]::Create)
-$za = New-Object System.IO.Compression.ZipArchive($fs, [System.IO.Compression.ZipArchiveMode]::Create)
-function Add-ZipEntry($archive, [string]$file, [string]$entryName) {
-    $entry = $archive.CreateEntry($entryName, [System.IO.Compression.CompressionLevel]::Optimal)
-    $stream = $entry.Open()
-    $bytes = [System.IO.File]::ReadAllBytes($file)
-    $stream.Write($bytes, 0, $bytes.Length)
-    $stream.Close()
-}
-Add-ZipEntry $za (Join-Path $stage 'module.prop') 'module.prop'
-Add-ZipEntry $za (Join-Path $stage 'post-fs-data.sh') 'post-fs-data.sh'
-Add-ZipEntry $za (Join-Path $stage 'service.sh') 'service.sh'
-Add-ZipEntry $za (Join-Path $stage 'uninstall.sh') 'uninstall.sh'
-Add-ZipEntry $za (Join-Path $stage 'pin_set.sh') 'pin_set.sh'
-Add-ZipEntry $za (Join-Path $stage 'system\priv-app\SimPinAuto\SimPinAuto.apk') 'system/priv-app/SimPinAuto/SimPinAuto.apk'
-$za.Dispose()
-$fs.Close()
-
-Get-Item $final, $zipOut | Select-Object Name, @{n='KB'; e={[math]::Round($_.Length / 1KB, 1)}} | Format-Table -AutoSize
+Get-Item $final | Select-Object Name, @{n='KB'; e={[math]::Round($_.Length / 1KB, 1)}} | Format-Table -AutoSize
 Write-Output 'BUILD OK'
